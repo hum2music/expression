@@ -19,8 +19,9 @@ const COLLISION_TOLERANCE_BEATS = 1e-6;
  * common funk/pop groove device. This isn't unconditional jitter (PRD
  * §10.5): a ghost note only ever fires relative to an existing snare hit's
  * position, never at an arbitrary beat. Skips any position that already
- * has a note (e.g. a fill's own sixteenth-note roll, or a position before
- * beat 0) to avoid doubling up.
+ * has a snare hit (e.g. a fill's own sixteenth-note roll), or a position
+ * before beat 0, to avoid doubling up - a different drum voice (e.g. a
+ * kick) at that beat is fine, since they sound together, not in conflict.
  *
  * Call this after any per-hit timing/velocity jitter pass, not before -
  * a ghost note's whole point is its deliberately quiet, precisely-placed
@@ -36,7 +37,7 @@ export function insertGhostNotes(notes: NoteEvent[], ghostNoteProbability: numbe
 
     const ghostBeat = note.startBeat + GHOST_NOTE_OFFSET_BEATS;
     if (ghostBeat < 0) continue;
-    if (notes.some((other) => Math.abs(other.startBeat - ghostBeat) < COLLISION_TOLERANCE_BEATS)) continue;
+    if (notes.some((other) => other.pitch === snarePitch && Math.abs(other.startBeat - ghostBeat) < COLLISION_TOLERANCE_BEATS)) continue;
 
     ghosts.push({ pitch: snarePitch, startBeat: ghostBeat, durationBeats: GHOST_NOTE_DURATION_BEATS, velocity: GHOST_NOTE_VELOCITY });
   }
