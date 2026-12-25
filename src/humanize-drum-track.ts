@@ -1,5 +1,6 @@
 import type { NoteEvent } from "@hum2music/core";
 import { computeDrumHumanization } from "./drum-humanization.ts";
+import { insertGhostNotes } from "./ghost-notes.ts";
 import { deriveHumanizeParams } from "./humanize-params.ts";
 import { createSeededRandom, deriveSeed } from "./rng.ts";
 import { applySwing } from "./timing.ts";
@@ -20,19 +21,22 @@ export interface HumanizeDrumTrackOptions {
 }
 
 /**
- * Drum-specific humanization: computeDrumHumanization per hit (seeded
- * timing/velocity jitter, damped on downbeats per PRD §10.5) plus swing,
- * instead of humanizeMelody's generic pipeline - articulation, dynamic
- * arc, and vibrato are melodic-instrument concepts that don't apply to a
- * short percussion hit.
+ * Drum-specific humanization: ghost-note insertion, then
+ * computeDrumHumanization per hit (seeded timing/velocity jitter, damped
+ * on downbeats per PRD §10.5) plus swing, instead of humanizeMelody's
+ * generic pipeline - articulation, dynamic arc, and vibrato are
+ * melodic-instrument concepts that don't apply to a short percussion hit.
  */
 export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrackOptions): NoteEvent[] {
   const params = deriveHumanizeParams(options.humanizeAmount, "drums");
-  if (params.timingJitterMs <= 0 && params.velocityJitterAmount <= 0 && params.swingAmount <= 0) return notes;
+  if (params.timingJitterMs <= 0 && params.velocityJitterAmount <= 0 && params.swingAmount <= 0 && params.ghostNoteProbability <= 0) {
+    return notes;
+  }
 
   const random = createSeededRandom(deriveSeed(options.seed, "drums", options.barIndex ?? 0));
+  const withGhostNotes = insertGhostNotes(notes, params.ghostNoteProbability, random);
 
-  const humanized = notes.map((note) => {
+  const humanized = withGhostNotes.map((note) => {
     const beatPositionInBar = note.startBeat % BEATS_PER_BAR;
     const hit = computeDrumHumanization(params, beatPositionInBar, random);
     const existingOffsetMs = note.expression?.timingOffsetMs ?? 0;

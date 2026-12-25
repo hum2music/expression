@@ -4,6 +4,7 @@ export * from "./timing.ts";
 export * from "./dynamics.ts";
 export * from "./pitch.ts";
 export * from "./drum-humanization.ts";
+export * from "./ghost-notes.ts";
 export * from "./humanize-drum-track.ts";
 export * from "./groove.ts";
 export * from "./humanize.ts";
