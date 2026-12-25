@@ -9,10 +9,10 @@ export interface DrumHumanization {
 }
 
 /**
- * Computes one drum hit's humanization. Not yet wired into a drum
- * arranger (that's future arrangement work), but implemented and tested
- * standalone now. `beatPositionInBar` damps the random range on downbeats,
- * same rule-dependent approach as melody timing/velocity humanization.
+ * Computes one drum hit's humanization; see `humanizeDrumTrack` for how
+ * this gets applied to a whole drum track. `beatPositionInBar` damps the
+ * random range on downbeats, same rule-dependent approach as melody
+ * timing/velocity humanization.
  */
 export function computeDrumHumanization(
   params: InstrumentHumanizeParams,
