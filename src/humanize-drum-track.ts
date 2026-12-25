@@ -9,6 +9,14 @@ const BEATS_PER_BAR = 4;
 export interface HumanizeDrumTrackOptions {
   humanizeAmount: number;
   seed: number;
+  /**
+   * When humanizing one bar at a time out of a larger track (e.g. a
+   * caller varying intensity per song section), pass that bar's index so
+   * each bar draws its own random stream - a drum pattern typically
+   * repeats identically bar to bar, so reusing the same stream per call
+   * would give every repeat the exact same jitter.
+   */
+  barIndex?: number;
 }
 
 /**
@@ -22,7 +30,7 @@ export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrack
   const params = deriveHumanizeParams(options.humanizeAmount, "drums");
   if (params.timingJitterMs <= 0 && params.velocityJitterAmount <= 0 && params.swingAmount <= 0) return notes;
 
-  const random = createSeededRandom(deriveSeed(options.seed, "drums"));
+  const random = createSeededRandom(deriveSeed(options.seed, "drums", options.barIndex ?? 0));
 
   const humanized = notes.map((note) => {
     const beatPositionInBar = note.startBeat % BEATS_PER_BAR;
