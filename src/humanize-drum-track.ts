@@ -18,14 +18,18 @@ export interface HumanizeDrumTrackOptions {
    * would give every repeat the exact same jitter.
    */
   barIndex?: number;
+  /** The drum track's snare pitch, for ghost-note insertion. Defaults to the General MIDI mapping. */
+  snarePitch?: number;
 }
 
 /**
- * Drum-specific humanization: ghost-note insertion, then
- * computeDrumHumanization per hit (seeded timing/velocity jitter, damped
- * on downbeats per PRD §10.5) plus swing, instead of humanizeMelody's
- * generic pipeline - articulation, dynamic arc, and vibrato are
- * melodic-instrument concepts that don't apply to a short percussion hit.
+ * Drum-specific humanization: computeDrumHumanization per hit (seeded
+ * timing/velocity jitter, damped on downbeats per PRD §10.5) plus swing,
+ * then ghost-note insertion, instead of humanizeMelody's generic pipeline -
+ * articulation, dynamic arc, and vibrato are melodic-instrument concepts
+ * that don't apply to a short percussion hit. Ghost notes are inserted
+ * last, after jitter/swing, so their own deliberately quiet velocity and
+ * precise sixteenth-note placement aren't themselves jittered.
  */
 export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrackOptions): NoteEvent[] {
   const params = deriveHumanizeParams(options.humanizeAmount, "drums");
@@ -34,9 +38,8 @@ export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrack
   }
 
   const random = createSeededRandom(deriveSeed(options.seed, "drums", options.barIndex ?? 0));
-  const withGhostNotes = insertGhostNotes(notes, params.ghostNoteProbability, random);
 
-  const humanized = withGhostNotes.map((note) => {
+  const humanized = notes.map((note) => {
     const beatPositionInBar = note.startBeat % BEATS_PER_BAR;
     const hit = computeDrumHumanization(params, beatPositionInBar, random);
     const existingOffsetMs = note.expression?.timingOffsetMs ?? 0;
@@ -48,7 +51,8 @@ export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrack
     };
   });
 
-  return applySwing(humanized, params.swingAmount);
+  const swung = applySwing(humanized, params.swingAmount);
+  return insertGhostNotes(swung, params.ghostNoteProbability, random, options.snarePitch);
 }
 
 function clampVelocity(velocity: number): number {
