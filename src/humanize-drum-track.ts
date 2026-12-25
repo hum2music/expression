@@ -1,0 +1,44 @@
+import type { NoteEvent } from "@hum2music/core";
+import { computeDrumHumanization } from "./drum-humanization.ts";
+import { deriveHumanizeParams } from "./humanize-params.ts";
+import { createSeededRandom, deriveSeed } from "./rng.ts";
+import { applySwing } from "./timing.ts";
+
+const BEATS_PER_BAR = 4;
+
+export interface HumanizeDrumTrackOptions {
+  humanizeAmount: number;
+  seed: number;
+}
+
+/**
+ * Drum-specific humanization: computeDrumHumanization per hit (seeded
+ * timing/velocity jitter, damped on downbeats per PRD §10.5) plus swing,
+ * instead of humanizeMelody's generic pipeline - articulation, dynamic
+ * arc, and vibrato are melodic-instrument concepts that don't apply to a
+ * short percussion hit.
+ */
+export function humanizeDrumTrack(notes: NoteEvent[], options: HumanizeDrumTrackOptions): NoteEvent[] {
+  const params = deriveHumanizeParams(options.humanizeAmount, "drums");
+  if (params.timingJitterMs <= 0 && params.velocityJitterAmount <= 0 && params.swingAmount <= 0) return notes;
+
+  const random = createSeededRandom(deriveSeed(options.seed, "drums"));
+
+  const humanized = notes.map((note) => {
+    const beatPositionInBar = note.startBeat % BEATS_PER_BAR;
+    const hit = computeDrumHumanization(params, beatPositionInBar, random);
+    const existingOffsetMs = note.expression?.timingOffsetMs ?? 0;
+
+    return {
+      ...note,
+      velocity: clampVelocity(note.velocity + hit.velocityOffset),
+      expression: { ...note.expression, timingOffsetMs: existingOffsetMs + hit.timingOffsetMs },
+    };
+  });
+
+  return applySwing(humanized, params.swingAmount);
+}
+
+function clampVelocity(velocity: number): number {
+  return Math.min(127, Math.max(1, Math.round(velocity)));
+}
